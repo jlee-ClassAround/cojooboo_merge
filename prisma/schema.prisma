@@ -9,68 +9,86 @@ datasource db {
 }
 
 model User {
-  id              String           @id @default(uuid())
-  username        String?
-  nickname        String?
-  email           String?
-  password        String?
-  phone           String?
-  avatar          String?
-  kakaoId         String?          @unique
-  kajabiContactId String?          @unique
-  optedIn         Boolean          @default(false)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  roleId          String?
-  applyCourses    ApplyCourse[]
-  contacts        Contact[]
-  ebookPurchases  EbookPurchase[]
-  enrollments     Enrollment[]
-  revenues        Revenue[]
-  revieww         Review[]
-  tossCustomers   TossCustomer[]
-  Role            Role?            @relation(fields: [roleId], references: [id])
-  userCoupons     UserCoupon[]
-  userProgresses  UserProgress[]
-  userTags        UserTag[]
-  userBillingInfo UserBillingInfo?
-  orders          Order[]
-  transactions    Transaction[]
+  id                String           @id @default(uuid())
+  username          String?
+  nickname          String?
+  email             String?
+  password          String?
+  phone             String?
+  avatar            String?
+  kakaoId           String?          @unique
+  kajabiContactId   String?          @unique
+  optedIn           Boolean          @default(false)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  roleId            String?
+  applyCourses      ApplyCourse[]
+  adminCashPayments CashPayment[]    @relation("AdminCashPayments")
+  cashPayments      CashPayment[]    @relation("UserCashPayments")
+  contacts          Contact[]
+  ebookPurchases    EbookPurchase[]
+  enrollments       Enrollment[]
+  orders            Order[]
+  revenues          Revenue[]
+  review            Review[]
+  tossCustomers     TossCustomer[]
+  transactions      Transaction[]
+  Role              Role?            @relation(fields: [roleId], references: [id])
+  userBillingInfo   UserBillingInfo?
+  userCoupons       UserCoupon[]
+  userProgresses    UserProgress[]
+  userTags          UserTag[]
 }
 
 model Course {
-  id                String         @id @default(uuid())
-  title             String         @default("")
+  id                String          @id @default(uuid())
+  title             String          @default("")
   description       String?
-  productType       ProductType    @default(SIMPLE)
+  productType       ProductType     @default(SIMPLE)
   originalPrice     Int?
   discountedPrice   Int?
-  showInInstallment Boolean        @default(false)
+  showInInstallment Boolean         @default(false)
   thumbnail         String?
-  isPublished       Boolean        @default(false)
-  isFocusMode       Boolean        @default(false)
-  isUpcoming        Boolean        @default(false)
+  isPublished       Boolean         @default(false)
+  isFocusMode       Boolean         @default(false)
+  isUpcoming        Boolean         @default(false)
   endDate           DateTime?
   accessDuration    Int?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
   categoryId        String?
-  isTaxFree         Boolean        @default(false)
+  isTaxFree         Boolean         @default(false)
   kakaoRoomLink     String?
   kakaoRoomPassword String?
   maxPurchaseCount  Int?
-  isHidden          Boolean        @default(false)
+  isHidden          Boolean         @default(false)
+  cashDiscount      Int?
+  freeCourseId      String?
+  cashPayments      CashPayment[]
   chapters          Chapter[]
-  category          Category?      @relation(fields: [categoryId], references: [id])
+  category          Category?       @relation(fields: [categoryId], references: [id])
+  FreeCourse        FreeCourse?     @relation(fields: [freeCourseId], references: [id])
   options           CourseOption[]
   detailImages      DetailImage[]
   enrollments       Enrollment[]
+  orderItems        OrderItem[]
+  partialCourses    PartialCourse[] @relation("CourseToPartialCourse")
   reviews           Review[]
   tossCustomers     TossCustomer[]
-  coupons           Coupon[]       @relation("CouponToCourse")
-  productBadge      ProductBadge[] @relation("CourseToProductBadge")
-  teachers          Teacher[]      @relation("CourseToTeacher")
-  orderItems        OrderItem[]
+  coupons           Coupon[]        @relation("CouponToCourse")
+  productBadge      ProductBadge[]  @relation("CourseToProductBadge")
+  teachers          Teacher[]       @relation("CourseToTeacher")
+}
+
+model PartialCourse {
+  id            String   @id @default(uuid())
+  mainId        String
+  title         String
+  originalPrice Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  isHidden      Boolean  @default(false)
+  course        Course   @relation("CourseToPartialCourse", fields: [mainId], references: [id])
 }
 
 model FreeCourse {
@@ -92,6 +110,7 @@ model FreeCourse {
   location          String?
   isHidden          Boolean        @default(false)
   applyCourses      ApplyCourse[]
+  Course            Course[]
   detailImages      DetailImage[]
   category          Category?      @relation(fields: [categoryId], references: [id])
   productBadge      ProductBadge[] @relation("FreeCourseToProductBadge")
@@ -263,13 +282,32 @@ model ApplyCourse {
   @@unique([userId, freeCourseId])
 }
 
-model TossCustomer {
-  id            String  @id @default(uuid())
-  orderId       String  @unique
-  paymentKey    String  @unique
-  mId           String?
-  tossSecretKey String?
+model CashPayment {
+  id            String    @id @default(uuid())
+  productTitle  String
+  productType   String
+  price         Int
+  cancelAmount  Int?
+  paymentStatus String
+  cancelReason  String?
+  userId        String?
+  adminId       String?
+  courseId      String?
+  ebookId       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  canceledAt    DateTime? @db.Timestamptz(6)
+  completedAt   DateTime? @db.Timestamptz(6)
+  admin         User?     @relation("AdminCashPayments", fields: [adminId], references: [id])
+  course        Course?   @relation(fields: [courseId], references: [id])
+  ebook         Ebook?    @relation(fields: [ebookId], references: [id])
+  user          User?     @relation("UserCashPayments", fields: [userId], references: [id])
+}
 
+model TossCustomer {
+  id               String          @id @default(uuid())
+  orderId          String          @unique
+  paymentKey       String          @unique
   orderName        String
   originalPrice    Int
   discountPrice    Int?
@@ -277,7 +315,6 @@ model TossCustomer {
   couponAmount     Int?
   finalPrice       Int
   paymentStatus    String          @default("COMPLETED")
-  paymentMethod    PaymentMethod   @default(CARD)
   cancelAmount     Int?
   cancelReason     String?
   refundableAmount Int?
@@ -294,6 +331,9 @@ model TossCustomer {
   productTitle     String
   productType      String
   productOption    Json?
+  paymentMethod    PaymentMethod   @default(CARD)
+  mId              String?
+  tossSecretKey    String?
   course           Course?         @relation(fields: [courseId], references: [id])
   ebook            Ebook?          @relation(fields: [ebookId], references: [id])
   user             User?           @relation(fields: [userId], references: [id])
@@ -439,54 +479,40 @@ model HeroSlider {
 }
 
 model SiteSetting {
-  id Int @id
-
-  // 사이트 기본정보
-  siteTitle       String?
-  siteDescription String?
-  favicon         String?
-  openGraphImage  String?
-
-  // 푸터 정보
-  businessName String?
-  businessInfo String?
-
-  gtmId String?
-
-  // 소셜 링크
-  contactLink      String?
-  youtubeLink      String?
-  instagramLink    String?
-  naverCafeLink    String?
-  teacherApplyLink String?
-  communityLink    String?
-  recruitmentLink  String?
-
-  // 정책 정보
+  id                 Int      @id
+  contactLink        String?
+  youtubeLink        String?
+  instagramLink      String?
+  naverCafeLink      String?
+  businessName       String?
+  businessInfo       String?
+  teacherApplyLink   String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  communityLink      String?
   courseRefundPolicy String?
   ebookRefundPolicy  String?
   marketingPolicy    String?
-
-  // 사업자정보
-  companyName     String?
-  ceoName         String?
-  businessNumber  String?
-  businessAddress String?
-  branchNumber    String?
-  businessType    String?
-  businessItem    String?
-  managerEmail    String?
-  managerName     String?
-  managerPhone    String?
-
-  // 입금 계좌 정보
-  bankName          String?
-  bankCode          String?
-  bankAccountNumber String?
-  bankHolderName    String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  bankAccountNumber  String?
+  bankCode           String?
+  bankHolderName     String?
+  bankName           String?
+  branchNumber       String?
+  businessAddress    String?
+  businessItem       String?
+  businessNumber     String?
+  businessType       String?
+  ceoName            String?
+  companyName        String?
+  favicon            String?
+  gtmId              String?
+  managerEmail       String?
+  managerName        String?
+  managerPhone       String?
+  openGraphImage     String?
+  siteDescription    String?
+  siteTitle          String?
+  recruitmentLink    String?
 }
 
 model Terms {
@@ -525,12 +551,13 @@ model Ebook {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   isTaxFree         Boolean         @default(false)
+  cashPayments      CashPayment[]
   detailImages      DetailImage[]
   category          Category?       @relation(fields: [categoryId], references: [id])
   purchases         EbookPurchase[]
+  orderItems        OrderItem[]
   tossCustomers     TossCustomer[]
   productBadge      ProductBadge[]  @relation("EbookToProductBadge")
-  orderItems        OrderItem[]
 }
 
 model EbookPurchase {
@@ -549,17 +576,13 @@ model EbookPurchase {
 }
 
 model UserBillingInfo {
-  id            String      @id @default(uuid())
-  userId        String      @unique
-  billingType   BillingType @default(CASH_RECEIPT)
-  depositorName String
-  note          String?
-
-  // 현금영수증
+  id              String           @id @default(uuid())
+  userId          String           @unique
+  billingType     BillingType      @default(CASH_RECEIPT)
+  depositorName   String
+  note            String?
   cashReceiptType CashReceiptType?
   receiptNumber   String?
-
-  // 세금계산서
   businessNumber  String?
   companyName     String?
   ceoName         String?
@@ -569,36 +592,29 @@ model UserBillingInfo {
   contactName     String?
   contactPhone    String?
   contactEmail    String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Order {
-  id          String      @id @default(uuid())
-  orderName   String
-  orderNumber String
-  type        OrderType   @default(BULK_PAYMENT)
-  status      OrderStatus @default(PENDING)
-
+  id              String      @id @default(uuid())
+  orderName       String
+  orderNumber     String
+  type            OrderType   @default(BULK_PAYMENT)
+  status          OrderStatus @default(PENDING)
   amount          Int
   remainingAmount Int
   paidAmount      Int
-
   originalPrice   Int
   discountedPrice Int?
-
-  usedCoupon Json? // { id: string, type: "PERCENTAGE" | "FIXED", amount: number }
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // Relations
-  userId     String? // profileId 대신 userId 사용
-  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  payments   Payment[]
-  orderItems OrderItem[]
+  usedCoupon      Json?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id])
+  orderItems      OrderItem[]
+  payments        Payment[]
 }
 
 model OrderItem {
@@ -608,55 +624,46 @@ model OrderItem {
   productTitle    String
   productOptionId String?
   productOption   Json?
-
-  quantity        Int  @default(1)
+  quantity        Int             @default(1)
   originalPrice   Int
   discountedPrice Int?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // Relations
-  orderId  String
-  order    Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  courseId String?
-  course   Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  ebookId  String?
-  ebook    Ebook?  @relation(fields: [ebookId], references: [id], onDelete: SetNull)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  orderId         String
+  courseId        String?
+  ebookId         String?
+  course          Course?         @relation(fields: [courseId], references: [id])
+  ebook           Ebook?          @relation(fields: [ebookId], references: [id])
+  order           Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
 model Payment {
-  id             String  @id @default(uuid())
-  tossPaymentKey String? @unique
-  mId            String?
-  tossSecretKey  String?
-
-  amount              Int
-  isTaxFree           Boolean @default(false)
-  fee                 Int
-  isPartialCancelable Boolean @default(false)
-
-  paymentMethod    PaymentMethod @default(CARD)
-  paymentStatus    PaymentStatus @default(READY)
-  cancelAmount     Int?
-  cancelReason     String?
-  refundableAmount Int?
-  canceledAt       DateTime?
-  receiptUrl       String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // Relations
+  id                   String               @id @default(uuid())
+  tossPaymentKey       String?              @unique
+  mId                  String?
+  tossSecretKey        String?
+  amount               Int
+  isTaxFree            Boolean              @default(false)
+  fee                  Int
+  isPartialCancelable  Boolean              @default(false)
+  paymentMethod        PaymentMethod        @default(CARD)
+  paymentStatus        PaymentStatus        @default(READY)
+  cancelAmount         Int?
+  cancelReason         String?
+  refundableAmount     Int?
+  canceledAt           DateTime?
+  receiptUrl           String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
   orderId              String
-  order                Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
   billingSnapshotId    String?              @unique
-  billingSnapshot      BillingSnapshot?     @relation(fields: [billingSnapshotId], references: [id], onDelete: SetNull)
-  transactions         Transaction[]
-  taxInvoiceHistories  TaxInvoiceHistory[]
   cashReceiptHistories CashReceiptHistory[]
-  virtualAccount       VirtualAccount?
+  billingSnapshot      BillingSnapshot?     @relation(fields: [billingSnapshotId], references: [id])
+  order                Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
   paymentCancels       PaymentCancel[]
+  taxInvoiceHistories  TaxInvoiceHistory[]
+  transactions         Transaction[]
+  virtualAccount       VirtualAccount?
 }
 
 model PaymentCancel {
@@ -672,18 +679,12 @@ model PaymentCancel {
 }
 
 model BillingSnapshot {
-  id String @id @default(uuid())
-
-  // 공통
-  billingType   BillingType @default(CASH_RECEIPT)
-  depositorName String // 예금주명
-  note          String? // 비고 (optional)
-
-  // 현금영수증용 필드
+  id              String           @id @default(uuid())
+  billingType     BillingType      @default(CASH_RECEIPT)
+  depositorName   String
+  note            String?
   cashReceiptType CashReceiptType?
-  receiptNumber   String? // 휴대폰번호 또는 사업자번호
-
-  // 세금계산서용 필드
+  receiptNumber   String?
   businessNumber  String?
   companyName     String?
   ceoName         String?
@@ -693,16 +694,12 @@ model BillingSnapshot {
   contactName     String?
   contactPhone    String?
   contactEmail    String?
-
-  createdAt DateTime @default(now())
-
-  // Relations
-  payment Payment?
+  createdAt       DateTime         @default(now())
+  payment         Payment?
 }
 
 model Transaction {
-  id String @id @default(uuid())
-
+  id          String        @id @default(uuid())
   mId         String?
   orderId     String
   method      PaymentMethod
@@ -710,14 +707,11 @@ model Transaction {
   customerKey String
   currency    String        @default("KRW")
   amount      Int
-
-  createdAt DateTime @default(now())
-
-  // Relations
-  userId    String?
-  user      User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
-  paymentId String
-  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  createdAt   DateTime      @default(now())
+  userId      String?
+  paymentId   String
+  payment     Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  user        User?         @relation(fields: [userId], references: [id])
 }
 
 model TaxInvoiceHistory {
@@ -726,12 +720,9 @@ model TaxInvoiceHistory {
   status        TaxInvoiceStatus
   amount        Int
   taxInvoiceUrl String?
-
-  createdAt DateTime @default(now())
-
-  // Relations
-  paymentId String
-  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  createdAt     DateTime         @default(now())
+  paymentId     String
+  payment       Payment          @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 }
 
 model CashReceiptHistory {
@@ -742,28 +733,24 @@ model CashReceiptHistory {
   type        String
   issueNumber String
   receiptUrl  String
-
-  createdAt DateTime @default(now())
-
-  // Relations
-  paymentId String
-  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  createdAt   DateTime          @default(now())
+  paymentId   String
+  payment     Payment           @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 }
 
 model VirtualAccount {
-  id            String   @id @default(uuid())
-  accountNumber String
-  bankCode      String
-  customerName  String
-  dueDate       DateTime
-  refundStatus  String   @default("NONE")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  refundReceiveAccount RefundReceiveAccount?
+  id                   String                @id @default(uuid())
+  accountNumber        String
+  bankCode             String
+  customerName         String
+  dueDate              DateTime
+  refundStatus         String                @default("NONE")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
   paymentId            String                @unique
-  payment              Payment               @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   tossCustomerId       String?               @unique
+  refundReceiveAccount RefundReceiveAccount?
+  payment              Payment               @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   tossCustomer         TossCustomer?         @relation(fields: [tossCustomerId], references: [id])
 }
 
